@@ -154,8 +154,8 @@
       <button class="stop" data-cmd="stopscan" title="Stops any running attack or scan (sends stopscan). Attacks run silently, so use this to end them.">■ STOP ATTACK</button>
 
       <span class="section-label">Utility</span>
-      <button data-cmd="clearlist -a">Clear AP list</button>
-      <button data-cmd="clearlist -s">Clear station list</button>
+      <button data-cmd="clearlist -a" data-confirm="Clear the ENTIRE scanned AP list? You'll have to Scan all again.">Clear AP list</button>
+      <button data-cmd="clearlist -s" data-confirm="Clear the ENTIRE scanned station list?">Clear station list</button>
       <button data-cmd="reboot">Reboot board</button>
     </div>
     <div id="monitor" style="display:none">
@@ -519,6 +519,7 @@ function drawMonitor() {
 $('#connectBtn').onclick = connect;
 $('#disconnectBtn').onclick = disconnect;
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
+  if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
   if (b.dataset.mode) parseMode = b.dataset.mode;
   sendCmd(b.dataset.cmd);
 });
