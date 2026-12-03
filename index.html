@@ -147,11 +147,11 @@
       </div>
 
       <span class="section-label">Attack (uses the selected lists)</span>
-      <button class="warn" data-cmd="attack -t deauth">Deauth selected APs</button>
-      <button class="warn" id="deauthSta">Deauth selected stations</button>
-      <button class="warn" data-cmd="attack -t beacon -l">Beacon spam (list)</button>
-      <button class="warn" data-cmd="attack -t probe">Probe flood</button>
-      <button class="stop" data-cmd="stopscan">■ STOP ATTACK</button>
+      <button class="warn" data-cmd="attack -t deauth" title="Disconnects every device from the APs you selected (your main 'knock my network offline' test). Runs silently until STOP. 2.4 GHz only. Your own networks only — deauthing others is illegal.">Deauth selected APs</button>
+      <button class="warn" id="deauthSta" title="Applies your station selection, then deauths those specific client devices (by MAC) — kick one phone/laptop off instead of the whole network. Scan + List stations + tick first.">Deauth selected stations</button>
+      <button class="warn" data-cmd="attack -t beacon -l" title="Broadcasts fake AP beacons using the names in your list, so bogus networks appear in people's Wi-Fi lists nearby. A nuisance/demo — it does NOT disconnect anyone.">Beacon spam (list)</button>
+      <button class="warn" data-cmd="attack -t probe" title="Floods probe-request frames (what devices send hunting for known networks). Stress-tests/confuses APs and monitors. Noise, not a disconnect.">Probe flood</button>
+      <button class="stop" data-cmd="stopscan" title="Stops any running attack or scan (sends stopscan). Attacks run silently, so use this to end them.">■ STOP ATTACK</button>
 
       <span class="section-label">Utility</span>
       <button data-cmd="clearlist -a">Clear AP list</button>
