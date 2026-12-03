@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marauder Control</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c2230; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #ff7a18; --accent2: #2f81f7;
+    --ok: #3fb950; --danger: #f85149; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  header h1 { font-size: 15px; margin: 0; letter-spacing: .5px; }
+  header h1 span { color: var(--accent); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 6px currentColor; }
+  .dot.on { background: var(--ok); }
+  .status { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .grow { flex: 1; }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 12px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: border-color .15s, background .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent2); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+  button.warn { background: #3a1d12; border-color: var(--accent); color: var(--accent); }
+  button.warn:hover:not(:disabled) { background: var(--accent); color: #000; }
+  button.stop { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); min-height: 0; }
+  .col { background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
+  .col h2 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+    margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--panel);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .toolbar { padding: 10px 14px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+  .section-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); width: 100%; margin: 4px 0 -2px; }
+  .chan { display: flex; align-items: center; gap: 6px; }
+  .chan select { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; color: var(--text); padding: 6px 8px; font-family: var(--mono); font-size: 13px; }
+  #log {
+    flex: 1; margin: 0; padding: 12px 14px; overflow-y: auto; font-family: var(--mono);
+    font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: #c9d1d9;
+  }
+  #log .tx { color: var(--accent); }
+  #log .sys { color: var(--muted); font-style: italic; }
+  .cmdrow { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); background: var(--panel); }
+  .cmdrow input {
+    flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text); padding: 8px 10px; font-family: var(--mono); font-size: 13px;
+  }
+  .cmdrow input:focus { outline: none; border-color: var(--accent2); }
+  .listwrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .listwrap + .listwrap { border-top: 2px solid var(--border); }
+  .listhead {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+    padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .filterrow { padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .filterrow input {
+    width: 100%; background: var(--panel2); border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text); padding: 6px 10px; font-size: 12px;
+  }
+  .filterrow input:focus { outline: none; border-color: var(--accent); }
+  .rows { flex: 1; overflow-y: auto; padding: 4px 0; min-height: 60px; }
+  .ap {
+    display: grid; grid-template-columns: auto 40px 1fr auto auto auto; align-items: center; gap: 9px;
+    padding: 7px 14px; border-bottom: 1px solid #1a1f27; font-size: 12px; cursor: pointer;
+  }
+  .monbtn { padding: 2px 6px; font-size: 12px; line-height: 1; border-radius: 5px; }
+  #monitor { padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--panel2); }
+  #monitor .montop { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  #monCanvas { width: 100%; height: 92px; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; margin: 8px 0 6px; }
+  .monstats { display: flex; gap: 18px; font-family: var(--mono); font-size: 12px; color: var(--muted); align-items: baseline; }
+  .monstats b { font-family: var(--mono); }
+  #monNow { font-size: 20px; font-weight: 700; font-family: var(--mono); }
+  .ap.sta { grid-template-columns: auto 42px 1fr auto; }
+  .ap:hover { background: var(--panel2); }
+  .ap.sel { background: #2a1a10; }
+  .ap.hide { display: none; }
+  .ap input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent); }
+  .ap .idx { color: var(--muted); font-family: var(--mono); text-align: right; }
+  .ap .ssid { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ap .meta { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .empty { color: var(--muted); font-size: 12px; padding: 14px; line-height: 1.6; }
+  .selbar { padding: 8px 14px; border-top: 1px solid var(--border); background: var(--panel); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .selbar .count { font-size: 12px; color: var(--muted); margin-right: auto; font-family: var(--mono); }
+  .banner { background: #3a1d12; color: var(--accent); font-size: 11px; padding: 6px 16px; text-align: center; border-bottom: 1px solid var(--border); }
+  .nowebserial { display: none; padding: 40px; text-align: center; color: var(--danger); font-size: 14px; line-height: 1.7; }
+  #gate { display: none; position: fixed; inset: 0; z-index: 200; background: var(--bg); align-items: center; justify-content: center; }
+  .gatebox { display: flex; flex-direction: column; gap: 12px; width: 260px; max-width: 80vw; }
+  .gatetitle { font-size: 16px; text-align: center; margin-bottom: 4px; }
+  #gate input { background: var(--panel2); border: 1px solid var(--border); border-radius: 7px; color: var(--text); padding: 10px 12px; font-size: 14px; }
+  #gate input:focus { outline: none; border-color: var(--accent); }
+  #gateErr { color: var(--danger); font-size: 12px; min-height: 14px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="gate">
+  <div class="gatebox">
+    <div class="gatetitle">🔒 Marauder Control</div>
+    <input id="gatePw" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="gateGo" class="primary">Unlock</button>
+    <div id="gateErr"></div>
+  </div>
+</div>
+<header>
+  <h1>⚡ <span>Marauder</span> Control</h1>
+  <div class="dot" id="dot"></div>
+  <span class="status" id="status">Disconnected</span>
+  <div class="grow"></div>
+  <button class="primary" id="connectBtn">Connect board</button>
+  <button id="disconnectBtn" disabled>Disconnect</button>
+</header>
+<div class="banner">Only target networks you own or are authorized to test. Deauthing others' networks is illegal in most countries.</div>
+
+<main id="app">
+  <section class="col">
+    <h2>Scan &amp; Attack</h2>
+    <div class="toolbar">
+      <span class="section-label">Scan &amp; list</span>
+      <button data-cmd="scanall" data-mode="ap">Scan all</button>
+      <button class="stop" data-cmd="stopscan">■ Stop scan</button>
+      <button data-cmd="list -a" data-mode="ap">List APs ▼</button>
+      <button data-cmd="list -s" data-mode="sta">List stations ▼</button>
+
+      <span class="section-label">Channel (2.4 GHz only)</span>
+      <div class="chan">
+        <select id="chanSel">
+          <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+          <option selected>6</option><option>7</option><option>8</option><option>9</option>
+          <option>10</option><option>11</option><option>12</option><option>13</option><option>14</option>
+        </select>
+        <button id="setChan">Set channel</button>
+        <button data-cmd="channel">Show current</button>
+      </div>
+
+      <span class="section-label">Attack (uses the selected lists)</span>
+      <button class="warn" data-cmd="attack -t deauth">Deauth selected APs</button>
+      <button class="warn" id="deauthSta">Deauth selected stations</button>
+      <button class="warn" data-cmd="attack -t beacon -l">Beacon spam (list)</button>
+      <button class="warn" data-cmd="attack -t probe">Probe flood</button>
+      <button class="stop" data-cmd="stopscan">■ STOP ATTACK</button>
+
+      <span class="section-label">Utility</span>
+      <button data-cmd="clearlist -a">Clear AP list</button>
+      <button data-cmd="clearlist -s">Clear station list</button>
+      <button data-cmd="reboot">Reboot board</button>
+    </div>
+    <div id="monitor" style="display:none">
+      <div class="montop"><span>📈 Live signal: <b id="monName"></b></span><button id="monStop" style="margin-left:auto">Stop monitor</button></div>
+      <canvas id="monCanvas"></canvas>
+      <div class="monstats"><span id="monNow">— dBm</span><span>min <b id="monMin">—</b></span><span>max <b id="monMax">—</b></span><span>avg <b id="monAvg">—</b></span><span>samples <b id="monCnt">0</b></span></div>
+    </div>
+    <pre id="log"><span class="sys">Click "Connect board", pick the Flipper's USB Serial port (115200). Then: Scan all → Stop scan → List APs.</span>
+</pre>
+    <div class="cmdrow">
+      <input id="cmdInput" placeholder="Type any Marauder command and press Enter (e.g. help)" autocomplete="off" disabled>
+      <button id="sendBtn" disabled>Send</button>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Targets</h2>
+
+    <div class="listwrap">
+      <div class="listhead">Access Points <span class="status" id="apTotal" style="margin-left:auto">0 found</span><button id="apSort" style="padding:3px 8px;font-size:11px">Sort: Signal</button></div>
+      <div class="filterrow"><input id="apFilter" placeholder="Filter by name or MAC — type your network's SSID" autocomplete="off"></div>
+      <div class="rows" id="apRows">
+        <div class="empty">Run <b>Scan all</b> → <b>Stop scan</b> → <b>List APs</b>. Use the filter to find your network, tick it, then <b>Apply APs</b>. Unticked = excluded.</div>
+      </div>
+      <div class="selbar">
+        <span class="count" id="apCount">0 selected</span>
+        <button data-all="ap">All shown</button>
+        <button data-none="ap">Clear</button>
+        <button class="primary" data-apply="ap">Apply APs</button>
+      </div>
+    </div>
+
+    <div class="listwrap">
+      <div class="listhead">Stations (clients) <span class="status" id="staTotal" style="margin-left:auto">0 found</span></div>
+      <div class="filterrow"><input id="staFilter" placeholder="Filter by MAC" autocomplete="off"></div>
+      <div class="rows" id="staRows">
+        <div class="empty">To knock one device off your AP: <b>Scan all</b> → <b>Stop scan</b> → <b>List stations</b>. Tick the client(s), <b>Apply stations</b>, then <b>Deauth selected stations</b>.</div>
+      </div>
+      <div class="selbar">
+        <span class="count" id="staCount">0 selected</span>
+        <button data-all="sta">All shown</button>
+        <button data-none="sta">Clear</button>
+        <button class="primary" data-apply="sta">Apply stations</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="nowebserial" id="nows">
+  This browser supports neither Web Serial nor WebUSB.<br>
+  Use <b>Chrome</b> or <b>Edge</b> on desktop, or <b>Chrome on Android</b> (served over HTTPS).
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let port, reader, writer, keepReading = false, lineBuf = '', parseMode = 'ap', apSort = 'signal';
+let transport = null, usbDev = null, usbEpIn = 0, usbEpOut = 0, usbReading = false;
+
+if (!('serial' in navigator) && !('usb' in navigator)) {
+  $('#app').style.display = 'none';
+  $('.banner').style.display = 'none';
+  $('#nows').style.display = 'block';
+  $('#connectBtn').disabled = true;
+}
+
+// --- optional password gate (static page, client-side deterrent only) ---
+// Set GATE_HASH to the SHA-256 hex of your chosen password to turn the lock on.
+// Leave it as "" and the gate stays off.
+const GATE_HASH = "680161c46fcd9e10c452ce224e1cf6cb73a43e45e2a49f753ff74269c8726f6d";
+async function sha256hex(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+(function initGate() {
+  const gate = document.getElementById('gate');
+  if (!GATE_HASH) return;
+  try { if (localStorage.getItem('mc_ok') === GATE_HASH) return; } catch {}
+  gate.style.display = 'flex';
+  const go = async () => {
+    const h = await sha256hex(document.getElementById('gatePw').value);
+    if (h === GATE_HASH) { try { localStorage.setItem('mc_ok', GATE_HASH); } catch {} gate.style.display = 'none'; }
+    else { document.getElementById('gateErr').textContent = 'Wrong password'; document.getElementById('gatePw').select(); }
+  };
+  document.getElementById('gateGo').onclick = go;
+  document.getElementById('gatePw').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  setTimeout(() => document.getElementById('gatePw').focus(), 50);
+})();
+
+function logLine(text, cls) {
+  const log = $('#log');
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const span = document.createElement('span');
+  if (cls) span.className = cls;
+  span.textContent = text;
+  log.appendChild(span);
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+async function connect() {
+  try {
+    if ('serial' in navigator) await connectSerial();
+    else if ('usb' in navigator) await connectUSB();
+    else { logLine('\n[no Web Serial or WebUSB support]\n', 'sys'); return; }
+    $('#dot').classList.add('on');
+    $('#status').textContent = 'Connected @ 115200 · ' + transport;
+    $('#connectBtn').disabled = true;
+    $('#disconnectBtn').disabled = false;
+    $('#cmdInput').disabled = false;
+    $('#sendBtn').disabled = false;
+    logLine('\n--- connected via ' + transport + ' ---\n', 'sys');
+  } catch (e) {
+    logLine('\n[connect failed] ' + e.message + '\n', 'sys');
+  }
+}
+
+// ---- Desktop: Web Serial ----
+async function connectSerial() {
+  port = await navigator.serial.requestPort();
+  await port.open({ baudRate: 115200 });
+  writer = port.writable.getWriter();
+  keepReading = true; transport = 'serial';
+  serialReadLoop();
+}
+async function serialReadLoop() {
+  const dec = new TextDecoder();
+  while (port && port.readable && keepReading) {
+    reader = port.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        const chunk = dec.decode(value, { stream: true });
+        logLine(chunk); parseStream(chunk);
+      }
+    } catch (e) {
+      if (keepReading) logLine('\n[read error] ' + e.message + '\n', 'sys');
+    } finally { reader.releaseLock(); }
+  }
+}
+
+// ---- Android: WebUSB (CDC-ACM) ----
+async function connectUSB() {
+  const dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x0483 }] });
+  await dev.open();
+  if (!dev.configuration) await dev.selectConfiguration(1);
+  let dataIface = null, ctrlIface = null;
+  for (const iface of dev.configuration.interfaces) {
+    for (const alt of iface.alternates) {
+      if (alt.interfaceClass === 0x0A) {
+        const epIn = alt.endpoints.find(e => e.direction === 'in' && e.type === 'bulk');
+        const epOut = alt.endpoints.find(e => e.direction === 'out' && e.type === 'bulk');
+        if (epIn && epOut) { dataIface = iface.interfaceNumber; usbEpIn = epIn.endpointNumber; usbEpOut = epOut.endpointNumber; }
+      }
+      if (alt.interfaceClass === 0x02) ctrlIface = iface.interfaceNumber;
+    }
+  }
+  if (dataIface === null) throw new Error('No CDC serial interface on this device');
+  await dev.claimInterface(dataIface);
+  const ci = ctrlIface !== null ? ctrlIface : dataIface;
+  try { if (ci !== dataIface) await dev.claimInterface(ci); } catch {}
+  try {
+    const b = 115200;
+    const coding = new Uint8Array([b & 255, (b >> 8) & 255, (b >> 16) & 255, (b >> 24) & 255, 0, 0, 8]);
+    await dev.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x20, value: 0, index: ci }, coding);
+    await dev.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x22, value: 0x03, index: ci });
+  } catch (e) { logLine('\n[note] control-line setup skipped: ' + e.message + '\n', 'sys'); }
+  usbDev = dev; transport = 'usb'; usbReading = true;
+  usbReadLoop();
+}
+async function usbReadLoop() {
+  const dec = new TextDecoder();
+  while (usbDev && usbReading) {
+    try {
+      const r = await usbDev.transferIn(usbEpIn, 512);
+      if (r.data && r.data.byteLength) { const chunk = dec.decode(r.data); logLine(chunk); parseStream(chunk); }
+      if (r.status === 'stall') await usbDev.clearHalt('in', usbEpIn);
+    } catch (e) { if (usbReading) logLine('\n[usb read error] ' + e.message + '\n', 'sys'); break; }
+  }
+}
+
+async function sendCmd(cmd) {
+  logLine('\n> ' + cmd + '\n', 'tx');
+  const bytes = new TextEncoder().encode(cmd + '\r\n');
+  try {
+    if (transport === 'serial' && writer) await writer.write(bytes);
+    else if (transport === 'usb' && usbDev) await usbDev.transferOut(usbEpOut, bytes);
+    else logLine('[not connected]\n', 'sys');
+  } catch (e) { logLine('[send failed] ' + e.message + '\n', 'sys'); }
+}
+
+async function disconnect() {
+  keepReading = false; usbReading = false;
+  try { if (reader) await reader.cancel(); } catch {}
+  try { if (writer) writer.releaseLock(); } catch {}
+  try { if (port) await port.close(); } catch {}
+  try { if (usbDev) await usbDev.close(); } catch {}
+  port = writer = reader = null; usbDev = null; transport = null;
+  $('#dot').classList.remove('on');
+  $('#status').textContent = 'Disconnected';
+  $('#connectBtn').disabled = false;
+  $('#disconnectBtn').disabled = true;
+  $('#cmdInput').disabled = true;
+  $('#sendBtn').disabled = true;
+  logLine('\n--- disconnected ---\n', 'sys');
+}
+
+// --- Parsing. Format from this firmware:
+//   AP  (list -a):  [12][CH:5] MyNetwork -45
+//   STA (list -s):  "0: ap: AA:.. -> sta: BB:.."  or  "[0] BB:.."
+const apMap = new Map(), staMap = new Map();
+function parseStream(chunk) {
+  lineBuf += chunk;
+  const lines = lineBuf.split('\n');
+  lineBuf = lines.pop();
+  for (const raw of lines) { if (mon.idx !== null) monSample(raw); (parseMode === 'sta' ? parseStaLine : parseApLine)(raw); }
+}
+function parseApLine(line) {
+  const m = line.match(/^\s*\[(\d+)\]\[CH:(\d+)\]\s+(.*?)\s+(-\d+)\s*$/);
+  if (!m) return;
+  const idx = parseInt(m[1], 10);
+  let ssid = (m[3] || '').trim(); if (!ssid) ssid = '(hidden)';
+  apMap.set(idx, { idx, ch: m[2], rssi: m[4], ssid });
+  renderList('ap');
+}
+function parseStaLine(line) {
+  let m = line.match(/^\s*(\d+):\s*ap:\s*([0-9A-Fa-f:]{17})\s*->\s*sta:\s*([0-9A-Fa-f:]{17})/);
+  if (m) { staMap.set(+m[1], { idx: +m[1], mac: m[3], info: '→ AP ' + m[2] }); renderList('sta'); return; }
+  m = line.match(/^\s*\[(\d+)\]\s*([0-9A-Fa-f:]{17})\s*(.*)$/);
+  if (m) { staMap.set(+m[1], { idx: +m[1], mac: m[2], info: (m[3] || '').trim() }); renderList('sta'); return; }
+}
+
+let renderQueued = {};
+function renderList(kind) {
+  // coalesce bursts of rows into one render
+  if (renderQueued[kind]) return;
+  renderQueued[kind] = true;
+  requestAnimationFrame(() => { renderQueued[kind] = false; doRender(kind); });
+}
+function doRender(kind) {
+  const map = kind === 'ap' ? apMap : staMap;
+  const box = kind === 'ap' ? $('#apRows') : $('#staRows');
+  $(kind === 'ap' ? '#apTotal' : '#staTotal').textContent = map.size + ' found';
+  if (map.size === 0) return;
+  const prevSel = new Set([...box.querySelectorAll('.ap input:checked')].map(c => +c.dataset.idx));
+  let items = [...map.values()];
+  if (kind === 'ap' && apSort === 'signal') items.sort((a, b) => parseInt(b.rssi) - parseInt(a.rssi));
+  else items.sort((a, b) => a.idx - b.idx);
+  box.innerHTML = '';
+  for (const it of items) {
+    const row = document.createElement('label');
+    row.className = 'ap' + (kind === 'sta' ? ' sta' : '') + (prevSel.has(it.idx) ? ' sel' : '');
+    if (kind === 'ap') {
+      row.innerHTML =
+        `<input type="checkbox" data-idx="${it.idx}" ${prevSel.has(it.idx) ? 'checked' : ''}>` +
+        `<span class="idx">${it.idx}</span>` +
+        `<span class="ssid">${escapeHtml(it.ssid)}</span>` +
+        `<span class="meta">ch${it.ch}</span>` +
+        `<span class="meta" style="color:${rssiColor(it.rssi)}">${it.rssi}dBm</span>` +
+        `<button class="monbtn" data-mon="${it.idx}" data-ssid="${escapeHtml(it.ssid)}" data-ch="${it.ch}" title="Live signal meter">📈</button>`;
+    } else {
+      row.innerHTML =
+        `<input type="checkbox" data-idx="${it.idx}" ${prevSel.has(it.idx) ? 'checked' : ''}>` +
+        `<span class="idx">${it.idx}</span>` +
+        `<span class="ssid">${escapeHtml(it.mac)}</span>` +
+        `<span class="meta">${escapeHtml(it.info)}</span>`;
+    }
+    const cb = row.querySelector('input');
+    cb.addEventListener('change', () => { row.classList.toggle('sel', cb.checked); updateCount(kind); });
+    box.appendChild(row);
+  }
+  applyFilter(kind);
+  updateCount(kind);
+}
+function escapeHtml(s) { return (s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+function rssiColor(r) { r = parseInt(r); if (r >= -55) return '#3fb950'; if (r >= -67) return '#9ece3a'; if (r >= -75) return '#d4a017'; if (r >= -82) return '#ff7a18'; return '#f85149'; }
+function selectedIdx(kind) {
+  const box = kind === 'ap' ? $('#apRows') : $('#staRows');
+  return [...box.querySelectorAll('.ap input:checked')].map(c => +c.dataset.idx);
+}
+function updateCount(kind) {
+  $(kind === 'ap' ? '#apCount' : '#staCount').textContent = selectedIdx(kind).length + ' selected';
+}
+function applyFilter(kind) {
+  const q = (kind === 'ap' ? $('#apFilter') : $('#staFilter')).value.trim().toLowerCase();
+  const box = kind === 'ap' ? $('#apRows') : $('#staRows');
+  box.querySelectorAll('.ap').forEach(row => {
+    const txt = row.querySelector('.ssid').textContent.toLowerCase() + ' ' + (row.querySelector('.meta') ? row.textContent.toLowerCase() : '');
+    row.classList.toggle('hide', q && !txt.includes(q));
+  });
+}
+
+async function applySelection(kind) {
+  const idx = selectedIdx(kind);
+  const flag = kind === 'ap' ? '-a' : '-s';
+  await sendCmd('clearlist ' + flag);
+  if (idx.length === 0) { logLine('\n[no ' + kind + ' ticked — list cleared]\n', 'sys'); return false; }
+  await sendCmd('select ' + flag + ' ' + idx.join(','));
+  return true;
+}
+
+// --- live RSSI monitor (locks to the AP's channel and sniffs its beacons) ---
+let mon = { idx: null, ssid: '', ch: null, mac: null, hist: [] };
+function startMonitor(idx, ssid, ch) {
+  if (mon.idx !== null) sendCmd('stopscan');
+  mon = { idx, ssid, ch, mac: null, hist: [] };
+  $('#monName').textContent = ssid + '  [' + idx + ']  ch' + ch;
+  $('#monitor').style.display = 'block';
+  drawMonitor();
+  sendCmd('channel -s ' + ch);
+  sendCmd('sniffbeacon');
+}
+function stopMonitor() {
+  if (mon.idx !== null) sendCmd('stopscan');
+  mon = { idx: null, ssid: '', ch: null, mac: null, hist: [] };
+  $('#monitor').style.display = 'none';
+}
+function monSample(line) {
+  const m = line.match(/(-\d{2,3})\s+Ch:\s*(\d+)\s+([0-9a-fA-F:]{17})\s+ESSID:\s*(.*)$/);
+  if (!m) return;
+  const rssi = parseInt(m[1], 10), mac = m[3].toLowerCase(), rest = m[4];
+  if (rssi > -20 || rssi < -100) return;
+  if (!mon.mac) { if (rest.startsWith(mon.ssid) || mac === mon.ssid.toLowerCase()) mon.mac = mac; else return; }
+  if (mac !== mon.mac) return;
+  mon.hist.push(rssi); if (mon.hist.length > 120) mon.hist.shift();
+  drawMonitor();
+}
+function drawMonitor() {
+  const h = mon.hist;
+  $('#monCnt').textContent = h.length;
+  if (!h.length) {
+    $('#monNow').textContent = 'waiting for beacons…'; $('#monNow').style.color = '';
+    $('#monMin').textContent = $('#monMax').textContent = $('#monAvg').textContent = '—';
+  } else {
+    const cur = h[h.length - 1];
+    $('#monNow').textContent = cur + ' dBm'; $('#monNow').style.color = rssiColor(cur);
+    $('#monMin').textContent = Math.min(...h); $('#monMax').textContent = Math.max(...h);
+    $('#monAvg').textContent = Math.round(h.reduce((a, b) => a + b, 0) / h.length);
+  }
+  const c = $('#monCanvas'); if (!c) return;
+  const W = c.width = c.clientWidth || 560, H = c.height = c.clientHeight || 92;
+  const ctx = c.getContext('2d'); ctx.clearRect(0, 0, W, H);
+  const top = -30, bot = -95, x0 = 30, y = v => H - ((v - bot) / (top - bot)) * H;
+  ctx.font = '10px monospace'; ctx.textBaseline = 'middle';
+  [-40, -55, -70, -85].forEach(g => {
+    const yy = y(g);
+    ctx.strokeStyle = '#30363d'; ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(W, yy); ctx.stroke();
+    ctx.fillStyle = '#8b949e'; ctx.fillText(g, 2, yy);
+  });
+  if (h.length > 1) {
+    const step = (W - x0) / (h.length - 1);
+    ctx.strokeStyle = '#2f81f7'; ctx.lineWidth = 2; ctx.beginPath();
+    h.forEach((v, i) => { const xx = x0 + i * step, yy = y(v); i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); });
+    ctx.stroke();
+    const cur = h[h.length - 1], lx = x0 + (h.length - 1) * step, ly = y(cur);
+    ctx.fillStyle = rssiColor(cur); ctx.beginPath(); ctx.arc(lx, ly, 3.5, 0, 7); ctx.fill();
+  }
+}
+
+// --- wire up ---
+$('#connectBtn').onclick = connect;
+$('#disconnectBtn').onclick = disconnect;
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
+  if (b.dataset.mode) parseMode = b.dataset.mode;
+  sendCmd(b.dataset.cmd);
+});
+$('#setChan').onclick = () => sendCmd('channel -s ' + $('#chanSel').value);
+$('#deauthSta').onclick = async () => { if (await applySelection('sta')) await sendCmd('attack -t deauth'); };
+$('#sendBtn').onclick = () => { const v = $('#cmdInput').value.trim(); if (v) { sendCmd(v); $('#cmdInput').value = ''; } };
+$('#cmdInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#sendBtn').click(); });
+$('#apFilter').addEventListener('input', () => applyFilter('ap'));
+$('#apSort').onclick = () => { apSort = apSort === 'signal' ? 'index' : 'signal'; $('#apSort').textContent = 'Sort: ' + (apSort === 'signal' ? 'Signal' : 'Index'); doRender('ap'); };
+$('#staFilter').addEventListener('input', () => applyFilter('sta'));
+document.querySelectorAll('[data-all]').forEach(b => b.onclick = () => {
+  const kind = b.dataset.all, box = kind === 'ap' ? $('#apRows') : $('#staRows');
+  box.querySelectorAll('.ap:not(.hide) input').forEach(c => { c.checked = true; c.closest('.ap').classList.add('sel'); });
+  updateCount(kind);
+});
+document.querySelectorAll('[data-none]').forEach(b => b.onclick = () => {
+  const kind = b.dataset.none, box = kind === 'ap' ? $('#apRows') : $('#staRows');
+  box.querySelectorAll('.ap input').forEach(c => { c.checked = false; c.closest('.ap').classList.remove('sel'); });
+  updateCount(kind);
+});
+document.querySelectorAll('[data-apply]').forEach(b => b.onclick = () => applySelection(b.dataset.apply));
+$('#monStop').onclick = stopMonitor;
+$('#apRows').addEventListener('click', e => {
+  const b = e.target.closest('.monbtn'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  startMonitor(+b.dataset.mon, b.dataset.ssid, b.dataset.ch);
+});
+</script>
+</body>
+</html>
