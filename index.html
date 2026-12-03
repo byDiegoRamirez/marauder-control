@@ -450,8 +450,9 @@ function applyFilter(kind) {
 async function applySelection(kind) {
   const idx = selectedIdx(kind);
   const flag = kind === 'ap' ? '-a' : '-s';
-  await sendCmd('clearlist ' + flag);
-  if (idx.length === 0) { logLine('\n[no ' + kind + ' ticked — list cleared]\n', 'sys'); return false; }
+  if (idx.length === 0) { logLine('\n[nothing ticked]\n', 'sys'); return false; }
+  // NOTE: do NOT clearlist here — in this firmware clearlist wipes the whole scanned
+  // list, making the indexes invalid. select only marks the ticked ones; the rest stay excluded.
   await sendCmd('select ' + flag + ' ' + idx.join(','));
   return true;
 }
